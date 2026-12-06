@@ -23,6 +23,7 @@
 html { scroll-behavior: smooth; }
 body { background: var(--color-bg); color: var(--color-fg); font-family: var(--font-sans); }
 @keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes avatar-pulse { 0% { transform: scale(.8); opacity: .7 } 100% { transform: scale(2.4); opacity: 0 } }
 @keyframes pulse-ring { 0% { transform: scale(.8); opacity: .8 } 100% { transform: scale(2.2); opacity: 0 } }
 .marquee { animation: marquee 30s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .marquee { animation: none; } html { scroll-behavior: auto; } }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { motion, AnimatePresence, animate, useAnimationFrame, useInView, useMotionValue, useScroll, useSpring, useTransform, useVelocity, useReducedMotion } from 'framer-motion'
 import { FaGithub, FaLinkedin } from 'react-icons/fa'
@@ -7,6 +7,7 @@ import { FiArrowRight, FiDownload } from 'react-icons/fi'
 import { LuArrowUpRight, LuBriefcase, LuClock, LuCode, LuGraduationCap, LuMapPin, LuMoon, LuSparkles, LuSun } from 'react-icons/lu'
 import Background from './Background.jsx'
 import Cursor from './Cursor.jsx'
+import Intro from './Intro.jsx'
 import { profile, roles, about, phrases as PHRASES } from './data.js'
 import { SectionHead, Card } from './ui.jsx'
 import { Experience, Projects, SkillMap, FitFinder, Contact } from './Sections.jsx'
@@ -14,9 +15,9 @@ import { Experience, Projects, SkillMap, FitFinder, Contact } from './Sections.j
 const initialsOf = n => { const p = n.trim().split(/\s+/); return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() }
 
 // Staggered entrance used on first load. Skipped for visitors who prefer reduced motion.
-const rise = (delay, reduce) => reduce ? {} : {
+const rise = (delay, reduce, ready = true) => reduce ? {} : {
   initial: { opacity: 0, y: 28, filter: 'blur(8px)' },
-  animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
+  animate: ready ? { opacity: 1, y: 0, filter: 'blur(0px)' } : { opacity: 0, y: 28, filter: 'blur(8px)' },
   transition: { duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] },
 }
 
@@ -134,16 +135,16 @@ function Header() {
   )
 }
 
-// Fixed-size stage so every coordinate (chips, lines, rings) shares one origin: the image centre.
-const STAGE = { w: 448, h: 420 }
-const CENTER = { x: 224, y: 200 }
+// Square stage sized from its container (max 544px), so every coordinate shares one origin: the image centre.
+// Orbit radii are fractions of the stage size. `ring` 0 is inner (clockwise), 1 is outer (counter-clockwise).
+const MAX_STAGE = 544
 const R = 64 // avatar radius in px
-
-// Two counter-rotating rings. `ring` 0 is inner (clockwise), 1 is outer (counter-clockwise).
 const RINGS = [
-  { rx: 128, ry: 113, speed: 0.08, parallax: 14 },
-  { rx: 190, ry: 172, speed: -0.05, parallax: 22 },
+  { rx: 0.30, ry: 0.28, rxSm: 0.27, rySm: 0.28, speed: 0.08, parallax: 14 },
+  { rx: 0.44, ry: 0.42, rxSm: 0.36, rySm: 0.40, speed: -0.05, parallax: 22 },
 ]
+// Returns the orbit radii in px for a given stage size (tighter on narrow screens).
+const orbit = (ring, size) => { const sm = size < 460; return { rx: (sm ? ring.rxSm : ring.rx) * size, ry: (sm ? ring.rySm : ring.ry) * size } }
 const CHIPS = [
   { t: 'React', c: '#38d6f5', ring: 0 },
   { t: 'Next.js', c: '#fb7185', ring: 0 },
@@ -165,23 +166,24 @@ const LINKS = [[0, 1], [0, 5], [2, 3], [1, 4], [6, 7], [7, 8]]
 const EDGES = [...CHIPS.map((_, i) => [-1, i]), ...LINKS]
 const PACKETS = 14
 
-function Avatar() {
+function Avatar({ ready = true }) {
   const reduce = useReducedMotion()
   const stage = useRef(null)
   const chipEls = useRef([]), spokeEls = useRef([]), linkEls = useRef([]), packetEls = useRef([])
   const centreEls = useRef([])             // elements that shift slightly with the pointer
   const hoverRef = useRef(-1)
   const wrap = useRef(null)
-  const [scale, setScale] = useState(1)
+  const [size, setSize] = useState(MAX_STAGE)
+  const sizeRef = useRef(MAX_STAGE)
   useEffect(() => {
     const el = wrap.current
     if (!el) return
-    const ro = new ResizeObserver(([en]) => setScale(Math.min(1, en.contentRect.width / STAGE.w)))
+    const ro = new ResizeObserver(([en]) => { const w = Math.round(Math.min(MAX_STAGE, en.contentRect.width)); sizeRef.current = w; setSize(w) })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
   const [hover, setHover] = useState(-1)
-  const { x: cx, y: cy } = CENTER
+  const cx = size / 2, cy = size / 2
 
   const setHoverBoth = i => { hoverRef.current = i; setHover(i) }
 
@@ -189,7 +191,7 @@ function Avatar() {
     const el = stage.current
     if (!el) return
     const n = CHIPS.length
-    const pos = CHIPS.map(() => ({ x: cx, y: cy }))
+    const pos = CHIPS.map(() => ({ x: 0, y: 0 }))
     const off = CHIPS.map(() => ({ x: 0, y: 0, vx: 0, vy: 0 }))      // drag offset, springs back to 0
     const look = { x: 0, y: 0, tx: 0, ty: 0 }                       // smoothed pointer position, -1..1
     const packets = Array.from({ length: PACKETS }, (_, k) => ({
@@ -197,7 +199,7 @@ function Avatar() {
     }))
     let drag = null, raf = 0, last = performance.now(), t = 0, visible = true
 
-    const point = i => (i < 0 ? { x: cx, y: cy } : pos[i])
+    const point = i => (i < 0 ? { x: sizeRef.current / 2, y: sizeRef.current / 2 } : pos[i])
     const springing = () => off.some(o => Math.abs(o.x) > 0.1 || Math.abs(o.y) > 0.1 || Math.abs(o.vx) > 0.1 || Math.abs(o.vy) > 0.1)
 
     const frame = now => {
@@ -209,8 +211,9 @@ function Avatar() {
       for (let i = 0; i < n; i++) {
         const ring = RINGS[CHIPS[i].ring]
         const a = CHIPS[i].a0 + t * ring.speed
-        const bx = c.x + Math.cos(a) * ring.rx + look.x * ring.parallax
-        const by = c.y + Math.sin(a) * ring.ry + look.y * ring.parallax
+        const { rx, ry } = orbit(ring, sizeRef.current)
+        const bx = c.x + Math.cos(a) * rx + look.x * ring.parallax
+        const by = c.y + Math.sin(a) * ry + look.y * ring.parallax
         const o = off[i]
         if (!(drag && drag.i === i)) {                       // damped spring back to the orbit
           o.vx = (o.vx - o.x * 0.08) * 0.82; o.vy = (o.vy - o.y * 0.08) * 0.82
@@ -252,7 +255,7 @@ function Avatar() {
       if (drag) {
         const o = off[drag.i]
         const baseX = pos[drag.i].x - o.x, baseY = pos[drag.i].y - o.y
-        const k = STAGE.w / r.width
+        const k = 1
         o.x = (e.clientX - r.left) * k - drag.dx - baseX; o.y = (e.clientY - r.top) * k - drag.dy - baseY
         o.vx = o.vy = 0; kick()
       } else if (e.pointerType === 'mouse') {
@@ -265,7 +268,7 @@ function Avatar() {
       const chip = e.target.closest('[data-node]')
       if (!chip) return
       const i = Number(chip.dataset.node), r = el.getBoundingClientRect()
-      const k = STAGE.w / r.width
+      const k = 1
       drag = { i, dx: (e.clientX - r.left) * k - pos[i].x, dy: (e.clientY - r.top) * k - pos[i].y }
       chip.setPointerCapture(e.pointerId); setHoverBoth(i)
     }
@@ -288,14 +291,14 @@ function Avatar() {
       document.documentElement.removeEventListener('pointerleave', onLeave)
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [reduce, cx, cy])
+  }, [reduce, size])
 
   return (
-    <motion.div initial={reduce ? false : { opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      className="relative mx-auto w-full max-w-[448px] touch-none select-none lg:ml-auto lg:-translate-y-12" style={{ height: STAGE.h * scale }} aria-label="Skills cluster">
+    <motion.div initial={reduce ? false : { opacity: 0, scale: 0.8 }} animate={ready ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.8 }} transition={{ duration: 0.9, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className="relative mx-auto w-full max-w-[544px] touch-none select-none lg:mx-0 lg:-mr-6 lg:w-auto lg:-translate-y-12" style={{ height: size }} aria-label="Skills cluster">
       <div ref={wrap} className="absolute inset-x-0 top-0 h-0" />
-      <div ref={stage} className="absolute left-0 top-0" style={{ width: STAGE.w, height: STAGE.h, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-        <svg className="absolute inset-0 overflow-visible" width={STAGE.w} height={STAGE.h} viewBox={`0 0 ${STAGE.w} ${STAGE.h}`} aria-hidden>
+      <div ref={stage} className="absolute left-0 top-0" style={{ width: size, height: size }}>
+        <svg className="absolute inset-0 overflow-visible" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
           {LINKS.map(([a, b], k) => (
             <line key={`l${a}-${b}`} ref={el => (linkEls.current[k] = el)} strokeDasharray="3 4"
               stroke={hover === a || hover === b ? CHIPS[hover].c : 'var(--accent)'}
@@ -313,12 +316,10 @@ function Avatar() {
         </svg>
 
         <div ref={el => (centreEls.current[0] = el)} className="absolute inset-0">
-          <div className="absolute rounded-full border border-dashed border-line" style={{ left: cx - 120, top: cy - 120, width: 240, height: 240 }} />
-          <div className="absolute rounded-full border border-line" style={{ left: cx - 88, top: cy - 88, width: 176, height: 176 }} />
+          <div aria-hidden className="absolute rounded-full" style={{ left: cx - size * 0.26, top: cy - size * 0.26, width: size * 0.52, height: size * 0.52, background: 'radial-gradient(circle closest-side, color-mix(in srgb, var(--accent) 35%, transparent) 0%, transparent 100%)' }} />
           {!reduce && (
-            <motion.span aria-hidden initial={{ scale: 1, opacity: 0.55 }} animate={{ scale: 3.2, opacity: 0 }}
-              transition={{ duration: 3, repeat: Infinity, repeatDelay: 0.3, ease: 'easeOut' }}
-              className="absolute rounded-full border border-accent/60" style={{ left: cx - R, top: cy - R, width: R * 2, height: R * 2 }} />
+            <span aria-hidden className="absolute rounded-full border border-accent/50"
+              style={{ left: cx - R, top: cy - R, width: R * 2, height: R * 2, animation: 'avatar-pulse 2s cubic-bezier(.2,.6,.4,1) infinite' }} />
           )}
         </div>
 
@@ -362,28 +363,28 @@ function RotatingPhrase() {
   )
 }
 
-function Hero() {
+function Hero({ ready = true }) {
   const reduce = useReducedMotion()
   const parts = profile.name.split(' ')
   const last = parts.pop(), first = parts.join(' ')
   return (
     <section id="top" aria-label="Introduction" className="relative isolate flex min-h-[100svh] items-center overflow-hidden pt-28 pb-16">
       <Background />
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-24">
+      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
         <div>
-          <motion.div {...rise(0.15, reduce)} className="flex flex-wrap items-center gap-5 text-muted">
+          <motion.div {...rise(0.15, reduce, ready)} className="flex flex-wrap items-center gap-5 text-muted">
             <p className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-4 py-2 text-sm text-fg">
               <span className="relative flex h-2 w-2"><span aria-hidden className="absolute inset-0 rounded-full bg-emerald-400" style={{ animation: "pulse-ring 1.8s ease-out infinite" }} /><span className="relative h-2 w-2 rounded-full bg-emerald-400" /></span>{profile.role} @ {profile.company}
             </p>
             <p className="inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-xs text-muted sm:text-sm"><LuMapPin size={14} aria-hidden />{profile.location}</p>
           </motion.div>
           <h1 className="mt-8 whitespace-nowrap font-display text-[2.6rem] font-bold leading-[1.05] sm:text-7xl lg:text-[5rem]">
-            <motion.span {...rise(0.3, reduce)} className="block">{first}</motion.span>
-            <motion.span {...rise(0.45, reduce)} className="block"><span className="bg-[linear-gradient(100deg,var(--accent)_0%,var(--accent-2)_50%,var(--accent-3)_100%)] bg-clip-text text-transparent">{last}</span><span className="text-accent3">.</span></motion.span>
+            <motion.span {...rise(0.3, reduce, ready)} className="block">{first}</motion.span>
+            <motion.span {...rise(0.45, reduce, ready)} className="block"><span className="bg-[linear-gradient(100deg,var(--accent)_0%,var(--accent-2)_50%,var(--accent-3)_100%)] bg-clip-text text-transparent">{last}</span><span className="text-accent3">.</span></motion.span>
           </h1>
-          <motion.p {...rise(0.65, reduce)} className="mt-8 text-2xl font-normal text-muted sm:text-3xl">{profile.role} at {profile.company}. I build <RotatingPhrase /></motion.p>
-          <motion.p {...rise(0.8, reduce)} className="mt-6 max-w-xl text-xl leading-relaxed text-muted/80">{profile.bio}</motion.p>
-          <motion.div {...rise(0.95, reduce)} className="mt-9 flex flex-wrap items-center gap-3">
+          <motion.p {...rise(0.65, reduce, ready)} className="mt-8 text-2xl font-normal text-muted sm:text-3xl">{profile.role} at {profile.company}. I build <RotatingPhrase /></motion.p>
+          <motion.p {...rise(0.8, reduce, ready)} className="mt-6 max-w-xl text-xl leading-relaxed text-muted/80">{profile.bio}</motion.p>
+          <motion.div {...rise(0.95, reduce, ready)} className="mt-9 flex flex-wrap items-center gap-3">
             <a href="#projects" className="group inline-flex h-14 items-center gap-2 rounded-full bg-fg/70 px-7 font-semibold text-bg shadow-xl shadow-accent/20 transition hover:bg-fg/80">
               View work <FiArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" aria-hidden />
             </a>
@@ -397,7 +398,7 @@ function Hero() {
             </ul>
           </motion.div>
         </div>
-        <Avatar />
+        <Avatar ready={ready} />
       </div>
     </section>
   )
@@ -596,16 +597,28 @@ function About() {
   )
 }
 
+const INTRO_KEY = 'intro-done'
+
 export default function App() {
   useEffect(() => { document.title = `${profile.name} · ${profile.role}` }, [])
+  // Plays once per tab session; skipped for visitors who prefer reduced motion.
+  const [introDone, setIntroDone] = useState(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return true
+    try { return sessionStorage.getItem(INTRO_KEY) === '1' } catch { return true }
+  })
+  const finishIntro = useCallback(() => {
+    setIntroDone(true)
+    try { sessionStorage.setItem(INTRO_KEY, '1') } catch {}
+  }, [])
   return (
     <>
       <a href="#about" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-accent focus:px-3 focus:py-2 focus:text-white">Skip to main content</a>
       <Cursor />
+      <AnimatePresence>{!introDone && <Intro onDone={finishIntro} />}</AnimatePresence>
       <Header />
       <Rail />
       <main>
-        <Hero /><RoleStrip items={roles} /><About /><Experience /><Projects /><SkillMap /><FitFinder /><Contact />
+        <Hero ready={introDone} /><RoleStrip items={roles} /><About /><Experience /><Projects /><SkillMap /><FitFinder /><Contact />
       </main>
       <footer className="border-t border-line py-8 text-center text-sm text-muted">
         {'©'} {new Date().getFullYear()} {profile.name} {'·'} <a className="hover:text-fg" href={profile.links.github}>GitHub</a> {'·'} <a className="hover:text-fg" href={profile.links.linkedin}>LinkedIn</a>
