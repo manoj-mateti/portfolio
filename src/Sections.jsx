@@ -255,17 +255,26 @@ function Bubbles({ cluster }) {
   })), [])
   const clusterRef = useRef(cluster)
   clusterRef.current = cluster
+  const stRef = useRef(null)
+  // Picking a cluster shakes the field first, then everything springs back into its group.
+  useEffect(() => { stRef.current?.forEach(s => { s.vx += (Math.random() - 0.5) * 3.5; s.vy += (Math.random() - 0.5) * 3.5 }) }, [cluster])
 
   useEffect(() => {
     const el = box.current
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let W = el.clientWidth, H = el.clientHeight
-    const st = items.map(it => { const c = CENTERS[it.g.id]; return { x: c[0] / 100 * W + it.dx, y: c[1] / 100 * H + it.dy, vx: 0, vy: 0 } })
+    // Start jumbled around the middle; once the section scrolls into view the bubbles spring into their groups.
+    const st = items.map(it => {
+      if (reduce) { const c = CENTERS[it.g.id]; return { x: c[0] / 100 * W + it.dx, y: c[1] / 100 * H + it.dy, vx: 0, vy: 0 } }
+      return { x: W / 2 + (Math.random() - 0.5) * W * 0.6, y: H / 2 + (Math.random() - 0.5) * H * 0.6, vx: 0, vy: 0 }
+    })
+    stRef.current = st
+    let t0 = 0   // when the section first became visible
     const ptr = { x: -999, y: -999, on: false }
     let drag = null, visible = true, raf = 0, last = performance.now()
     const ro = new ResizeObserver(() => { W = el.clientWidth; H = el.clientHeight })
     ro.observe(el)
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (e.isIntersecting) setShown(true) })
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (e.isIntersecting) { setShown(true); t0 = t0 || performance.now() } })
     io.observe(el)
 
     const draw = () => items.forEach((it, i) => { const n = els.current[i]; if (n) n.style.transform = `translate3d(${st[i].x - it.rad}px,${st[i].y - it.rad}px,0)` })
@@ -275,14 +284,18 @@ function Bubbles({ cluster }) {
       const dt = Math.min(2, (now - last) / 16.67); last = now
       if (!visible) return
       const t = now / 1000
+      const hold = !t0 || now - t0 < 250   // let the jumble be seen before the groups form
+      const intro = t0 && now - t0 < 8000     // first grouping: weaker pull, heavier damping, eased in so it glides
+      const ease = intro ? Math.min(1, Math.max(0, (now - t0 - 250) / 500)) : 1
       items.forEach((it, i) => {
         const s = st[i]
         if (drag && drag.i === i) return
         const c = CENTERS[it.g.id]
         const hx = c[0] / 100 * W + it.dx, hy = c[1] / 100 * H + it.dy
         // gentle pull toward the cluster plus a slow ambient drift so the field never sits still
-        s.vx += (hx - s.x) * 0.0016 * dt + Math.sin(t * 0.7 + i * 1.7) * 0.012 * dt
-        s.vy += (hy - s.y) * 0.0016 * dt + Math.cos(t * 0.6 + i * 2.3) * 0.012 * dt
+        const pull = hold ? 0 : (intro ? 0.0021 : 0.0021) * ease
+        s.vx += (hx - s.x) * pull * dt + Math.sin(t * 0.7 + i * 1.7) * (hold ? 0.03 : 0.012) * dt
+        s.vy += (hy - s.y) * pull * dt + Math.cos(t * 0.6 + i * 2.3) * (hold ? 0.03 : 0.012) * dt
         if (ptr.on) {
           const dx = s.x - ptr.x, dy = s.y - ptr.y, d = Math.hypot(dx, dy) || 1, R = it.rad + 90
           if (d < R) { const f = (1 - d / R) * 1.1 * dt; s.vx += (dx / d) * f; s.vy += (dy / d) * f }
@@ -299,7 +312,7 @@ function Bubbles({ cluster }) {
       }
       items.forEach((it, i) => {
         const s = st[i]
-        if (!(drag && drag.i === i)) { s.vx *= Math.pow(0.95, dt); s.vy *= Math.pow(0.95, dt); s.x += s.vx * dt; s.y += s.vy * dt }
+        if (!(drag && drag.i === i)) { const damp = Math.pow(t0 && performance.now() - t0 < 8000 ? 0.95 : 0.95, dt); s.vx *= damp; s.vy *= damp; s.x += s.vx * dt; s.y += s.vy * dt }
         if (s.x < it.rad) { s.x = it.rad; s.vx = Math.abs(s.vx) * 0.6 }
         if (s.x > W - it.rad) { s.x = W - it.rad; s.vx = -Math.abs(s.vx) * 0.6 }
         if (s.y < it.rad) { s.y = it.rad; s.vy = Math.abs(s.vy) * 0.6 }
