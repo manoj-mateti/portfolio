@@ -1,9 +1,8 @@
 import { useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { profile } from './data.js'
-
-const EASE = [0.22, 1, 0.36, 1]
-const initialsOf = n => { const p = n.trim().split(/\s+/); return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() }
+import { profile } from '../../data.js'
+import { initialsOf } from '../../lib/initials.js'
+import { EASE } from '../../lib/motion.js'
 
 // Full-screen intro: badge springs in, name reveals letter by letter, a line fills, then the panel slides up.
 // Render it inside <AnimatePresence> so the exit animation plays.

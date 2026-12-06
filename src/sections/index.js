@@ -1,0 +1,8 @@
+export { Hero } from './hero/Hero.jsx'
+export { RoleStrip } from './RoleStrip.jsx'
+export { About } from './About.jsx'
+export { Experience } from './Experience.jsx'
+export { Projects } from './projects/Projects.jsx'
+export { SkillMap } from './skills/SkillMap.jsx'
+export { FitFinder } from './FitFinder.jsx'
+export { Contact } from './Contact.jsx'
