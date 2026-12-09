@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { LuCheck, LuMail } from 'react-icons/lu'
+import { LuCheck } from 'react-icons/lu'
 import { Section, SectionHead, Card } from '../components/ui/index.js'
-import { profile, fitNeeds } from '../data.js'
+import { fitNeeds } from '../data.js'
 
 export function FitFinder() {
   const [picked, setPicked] = useState(fitNeeds.slice(0, 3).map(n => n.id))
   const toggle = id => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])
   const fired = fitNeeds.filter(n => picked.includes(n.id))
-  const mail = `mailto:${profile.email}?subject=${encodeURIComponent('Role match')}&body=${encodeURIComponent(`Hi ${profile.name.split(' ')[0]},\n\nMy team is looking for: ${fired.map(f => f.label).join(', ')}.\n\n`)}`
   return (
     <Section id="fit">
       <SectionHead eyebrow="Hiring?" title={<>Run my <span className="text-gradient">rules engine</span> on your role.</>}>
@@ -60,7 +59,6 @@ export function FitFinder() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
             <span className="text-sm">{fired.length >= 3 ? 'Looks like a match.' : fired.length ? 'Add a few more needs.' : 'Waiting for facts\u2026'}</span>
-            <a href={mail} className="inline-flex items-center gap-2 rounded-full bg-fg px-5 py-2.5 text-sm font-semibold text-bg"><LuMail aria-hidden />Send me this match</a>
           </div>
         </Card>
       </div>

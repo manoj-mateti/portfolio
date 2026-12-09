@@ -6,24 +6,34 @@ import { Section, SectionHead, Card } from '../components/ui/index.js'
 import { profile } from '../data.js'
 import { canSendDirect, sendDirect, gmailComposeUrl } from '../lib/contact.js'
 
+// Picking a topic sets a matching subject line (it replaces anything already typed).
+const TOPICS = [
+  { label: 'Freelance project', subject: 'Freelance project inquiry' },
+  { label: 'Full-time role', subject: 'Full-time role opportunity' },
+  { label: 'Collaboration', subject: 'Collaboration idea' },
+  { label: 'Just saying hi', subject: 'Just saying hi' },
+]
+
 const handle = u => u.replace(/\/+$/, '').split('/').pop()
 
 export function Contact() {
   const [status, setStatus] = useState('')
   const [copied, setCopied] = useState(false)
-  const [topic, setTopic] = useState('Freelance project')
+  const [topic, setTopic] = useState(TOPICS[0].label)
+  const [subject, setSubject] = useState(TOPICS[0].subject)
+  const pickTopic = t => { setTopic(t.label); setSubject(t.subject) }   // always replaces whatever is in the subject
   const [sending, setSending] = useState(false)
   const submit = async e => {
     e.preventDefault()
     const form = e.currentTarget
     const f = Object.fromEntries(new FormData(form))
-    const subject = f.subject || topic
+    const subject = f.subject?.trim() || topic
     const text = `${f.message}\n\n\u2014 ${f.name} (${f.email})`
     if (canSendDirect) {
       setSending(true); setStatus('Sending\u2026')
       try {
-        await sendDirect({ name: f.name, email: f.email, subject: `${subject} (${topic})`, message: f.message, botcheck: f.botcheck })
-        form.reset(); setTopic('Freelance project')
+        await sendDirect({ name: f.name, email: f.email, subject, message: f.message, botcheck: f.botcheck })
+        form.reset(); setTopic(TOPICS[0].label); setSubject(TOPICS[0].subject)
         setStatus(`Thanks ${f.name.split(' ')[0]}! Your message is on its way. I'll reply by email soon.`)
       } catch {
         // Don't leave the visitor stuck: offer the same message in Gmail, and keep a copy on the clipboard.
@@ -86,13 +96,13 @@ export function Contact() {
             <fieldset className="mt-4">
               <legend className="text-sm font-medium">I{'’'}m reaching out about</legend>
               <div className="mt-2 flex flex-wrap gap-2">
-                {['Freelance project', 'Full-time role', 'Collaboration', 'Just saying hi'].map(t => (
-                  <button type="button" key={t} onClick={() => setTopic(t)} aria-pressed={topic === t}
-                    className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${topic === t ? 'border-accent bg-accent/10 text-fg' : 'border-line bg-card2 text-muted hover:text-fg'}`}>{t}</button>
+                {TOPICS.map(t => (
+                  <button type="button" key={t.label} onClick={() => pickTopic(t)} aria-pressed={topic === t.label}
+                    className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${topic === t.label ? 'border-accent bg-accent/10 text-fg' : 'border-line bg-card2 text-muted hover:text-fg'}`}>{t.label}</button>
                 ))}
               </div>
             </fieldset>
-            <label className="mt-4 block text-sm font-medium">Subject<input name="subject" placeholder={'What\u2019s it about?'} className={field} /></label>
+            <label className="mt-4 block text-sm font-medium">Subject<input name="subject" value={subject} onChange={e => setSubject(e.target.value)} placeholder={'What\u2019s it about?'} className={field} /></label>
             <input type="checkbox" name="botcheck" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden />
             <label className="mt-4 block text-sm font-medium">Message{req}<textarea name="message" rows="6" required placeholder={`Hi ${first}, \u2026`} className={field + ' resize-y'} /></label>
             <div className="mt-5 flex flex-wrap items-center gap-4">
