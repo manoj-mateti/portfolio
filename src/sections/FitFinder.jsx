@@ -5,7 +5,7 @@ import { Section, SectionHead, Card } from '../components/ui/index.js'
 import { profile, fitNeeds } from '../data.js'
 
 export function FitFinder() {
-  const [picked, setPicked] = useState(['frontend', 'ai', 'typescript'])
+  const [picked, setPicked] = useState(fitNeeds.slice(0, 3).map(n => n.id))
   const toggle = id => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])
   const fired = fitNeeds.filter(n => picked.includes(n.id))
   const mail = `mailto:${profile.email}?subject=${encodeURIComponent('Role match')}&body=${encodeURIComponent(`Hi ${profile.name.split(' ')[0]},\n\nMy team is looking for: ${fired.map(f => f.label).join(', ')}.\n\n`)}`

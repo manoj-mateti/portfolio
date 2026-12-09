@@ -1,4 +1,4 @@
-import { LuArrowUpRight, LuBriefcase, LuClock, LuCode, LuGraduationCap, LuMapPin, LuSparkles } from 'react-icons/lu'
+import { LuArrowUpRight, LuBot, LuBriefcase, LuBug, LuCheckCheck, LuClock, LuCode, LuGraduationCap, LuMapPin, LuShieldCheck, LuSparkles } from 'react-icons/lu'
 import { Section, SectionHead, Card } from '../components/ui/index.js'
 import { CountUp } from '../components/CountUp.jsx'
 import { LocalTime } from '../components/LocalTime.jsx'
@@ -10,6 +10,8 @@ const CardTop = ({ label, Icon }) => (
     <Icon size={18} aria-hidden />
   </div>
 )
+
+const STEP_ICONS = { check: LuCheckCheck, bug: LuBug, shield: LuShieldCheck }
 
 export function About() {
   const firstName = profile.name.split(' ')[0]
@@ -112,6 +114,32 @@ export function About() {
                 LeetCode <LuArrowUpRight size={14} aria-hidden /><span className="sr-only">(opens in a new tab)</span>
               </a>
             </div>
+          </div>
+        </Card>
+
+        <Card className="col-span-2 lg:col-span-4" delay={0.05}>
+          <div className="grid items-center gap-6 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
+            <div className="flex items-start gap-4">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line bg-card2 text-accent3"><LuBot size={20} aria-hidden /></span>
+              <div className="min-w-0">
+                <p className="font-display text-lg font-semibold">{about.aiView.title}</p>
+                <p className="mt-1 leading-relaxed text-muted">{about.aiView.text}</p>
+              </div>
+            </div>
+            <ol className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
+              {about.aiView.steps.map((s, i) => {
+                const Icon = STEP_ICONS[s.icon]
+                return (
+                  <li key={s.label} className="flex items-center gap-3 rounded-xl border border-line bg-card2 px-4 py-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"><Icon size={18} aria-hidden /></span>
+                    <span className="min-w-0">
+                      <span className="block font-display font-semibold">{i + 1}. {s.label}</span>
+                      <span className="block text-sm text-muted">{s.detail}</span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
           </div>
         </Card>
       </div>

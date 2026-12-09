@@ -12,7 +12,7 @@ export function Experience() {
   // Flatten companies and their child roles into timeline rows.
   const rows = useMemo(() => experience.flatMap(c => [
     { ...c, kind: 'parent', key: c.company, name: c.company, sub: `${c.role} \u00B7 ${c.period}`, parent: c },
-    ...c.children.map(k => ({ ...k, kind: 'child', key: c.company + k.name, color: c.color, sub: k.when, parent: c, summary: k.text, tags: c.tags.slice(0, 5), place: c.place, period: k.when, metrics: [], bullets: [], children: [] })),
+    ...c.children.map(k => ({ ...k, kind: 'child', key: c.company + k.name, color: c.color, sub: k.when, parent: c, summary: k.text, tags: k.tags ?? c.tags.slice(0, 5), place: c.place, period: k.when, metrics: k.metrics ?? [], bullets: k.bullets ?? [], children: [] })),
   ]), [])
   const [sel, setSel] = useState(0)
   const e = rows[sel]
@@ -103,7 +103,7 @@ export function Experience() {
                   {e.bullets.map(b => <li key={b} className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent2" />{b}</li>)}
                 </ul>
               </>}
-              {e.kind === 'child' && <p className="text-sm text-muted">Select <span className="text-fg">{e.parent.company}</span> above for the full list of achievements across both roles.</p>}
+              {e.kind === 'child' && <p className="text-sm text-muted">Select <span className="text-fg">{e.parent.company}</span> above for highlights across both roles.</p>}
             </div>
           </motion.div>
         </AnimatePresence>

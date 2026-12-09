@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { LuBot, LuCode, LuDatabase, LuMonitor, LuWrench } from 'react-icons/lu'
+import { LuBot, LuCode, LuDatabase, LuMonitor, LuShieldCheck, LuWrench } from 'react-icons/lu'
 import { Section, SectionHead, Card, Pill } from '../../components/ui/index.js'
 import { Bubbles } from './Bubbles.jsx'
 import { skillGroups } from '../../data.js'
 
-const ICONS = { code: LuCode, monitor: LuMonitor, database: LuDatabase, bot: LuBot, wrench: LuWrench }
+const ICONS = { code: LuCode, monitor: LuMonitor, database: LuDatabase, bot: LuBot, wrench: LuWrench, shield: LuShieldCheck }
 
 export function SkillMap() {
   const [cluster, setCluster] = useState('all')

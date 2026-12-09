@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { hash } from '../../lib/hash.js'
 import { skillGroups } from '../../data.js'
 
-const CENTERS = { lang: [14, 28], front: [46, 24], back: [82, 28], tools: [18, 74], concepts: [52, 72], cs: [86, 74] }
+const CENTERS = { lang: [16, 28], front: [62, 28], tools: [26, 74], concepts: [76, 72] }
 
 export function Bubbles({ cluster }) {
   const box = useRef(null)
