@@ -26,7 +26,9 @@ export function Contact() {
         form.reset(); setTopic('Freelance project')
         setStatus(`Thanks ${f.name.split(' ')[0]}! Your message is on its way. I'll reply by email soon.`)
       } catch {
-        setStatus(`Couldn't send that right now. Please email me at ${profile.email}.`)
+        // Don't leave the visitor stuck: offer the same message in Gmail, and keep a copy on the clipboard.
+        try { await navigator.clipboard.writeText(text) } catch {}
+        setStatus(<>Couldn{'\u2019'}t send that right now. <a className="text-accent underline" href={gmailComposeUrl({ to: profile.email, subject, body: text })} target="_blank" rel="noopener noreferrer">Open it in Gmail</a>, or email {profile.email} (your message is copied).</>)
       } finally { setSending(false) }
       return
     }
