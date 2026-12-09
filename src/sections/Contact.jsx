@@ -4,6 +4,7 @@ import { SiLeetcode } from 'react-icons/si'
 import { LuArrowUpRight, LuCheck, LuCopy, LuMail, LuSend } from 'react-icons/lu'
 import { Section, SectionHead, Card } from '../components/ui/index.js'
 import { profile } from '../data.js'
+import { canSendDirect, sendDirect, gmailComposeUrl } from '../lib/contact.js'
 
 const handle = u => u.replace(/\/+$/, '').split('/').pop()
 
@@ -11,12 +12,28 @@ export function Contact() {
   const [status, setStatus] = useState('')
   const [copied, setCopied] = useState(false)
   const [topic, setTopic] = useState('Freelance project')
-  const submit = e => {
+  const [sending, setSending] = useState(false)
+  const submit = async e => {
     e.preventDefault()
-    const f = new FormData(e.target)
-    const body = encodeURIComponent(`${f.get('message')}\n\n\u2014 ${f.get('name')} (${f.get('email')})`)
-    window.location.href = `mailto:${profile.email}?subject=${encodeURIComponent(f.get('subject') || topic)}&body=${body}`
-    setStatus('Opening your email app\u2026')
+    const form = e.currentTarget
+    const f = Object.fromEntries(new FormData(form))
+    const subject = f.subject || topic
+    const text = `${f.message}\n\n\u2014 ${f.name} (${f.email})`
+    if (canSendDirect) {
+      setSending(true); setStatus('Sending\u2026')
+      try {
+        await sendDirect({ name: f.name, email: f.email, subject: `${subject} (${topic})`, message: f.message, botcheck: f.botcheck })
+        form.reset(); setTopic('Freelance project')
+        setStatus(`Thanks ${f.name.split(' ')[0]}! Your message is on its way. I'll reply by email soon.`)
+      } catch {
+        setStatus(`Couldn't send that right now. Please email me at ${profile.email}.`)
+      } finally { setSending(false) }
+      return
+    }
+    // No sending service configured: open Gmail with the message filled in and keep a copy on the clipboard.
+    window.open(gmailComposeUrl({ to: profile.email, subject, body: text }), '_blank', 'noopener')
+    try { await navigator.clipboard.writeText(text) } catch {}
+    setStatus(`Opened Gmail with your message. Not using Gmail? It's copied to your clipboard. Paste it into an email to ${profile.email}.`)
   }
   const copy = async () => { try { await navigator.clipboard.writeText(profile.email); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch {} }
   const field = 'mt-2 w-full rounded-xl border border-line bg-card2 px-4 py-3 text-[15px] outline-none placeholder:text-subtle focus:border-accent'
@@ -74,9 +91,10 @@ export function Contact() {
               </div>
             </fieldset>
             <label className="mt-4 block text-sm font-medium">Subject<input name="subject" placeholder={'What\u2019s it about?'} className={field} /></label>
+            <input type="checkbox" name="botcheck" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden />
             <label className="mt-4 block text-sm font-medium">Message{req}<textarea name="message" rows="6" required placeholder={`Hi ${first}, \u2026`} className={field + ' resize-y'} /></label>
             <div className="mt-5 flex flex-wrap items-center gap-4">
-              <button className="inline-flex items-center gap-2 rounded-full bg-fg px-6 py-3 text-[15px] font-semibold text-bg shadow-[0_8px_30px_-8px_var(--accent)] transition-transform hover:-translate-y-0.5"><LuSend aria-hidden />Send message</button>
+              <button disabled={sending} className="inline-flex items-center gap-2 rounded-full bg-fg px-6 py-3 text-[15px] font-semibold text-bg shadow-[0_8px_30px_-8px_var(--accent)] transition-transform hover:-translate-y-0.5 disabled:opacity-60"><LuSend aria-hidden />{sending ? 'Sending\u2026' : 'Send message'}</button>
               <a href={`mailto:${profile.email}`} className="text-sm text-muted hover:text-fg">or email me directly</a>
             </div>
             <div id="contact-status" role="status" className="mt-3 text-sm text-muted">{status}</div>
